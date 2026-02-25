@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SubTrack — Subscription Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--surface:#111118;--surface2:#1a1a25;--border:#2a2a3a;--accent:#7c6dfa;--accent2:#fa6d8c;--accent3:#6dfabc;--text:#e8e8f0;--muted:#6b6b80;--warn:#fabc6d;--planned:#a78bfa;--danger:#ff4f6d;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;top:-50%;left:-20%;width:60%;height:80%;background:radial-gradient(ellipse,rgba(124,109,250,.06) 0%,transparent 70%);pointer-events:none;z-index:0;}
+.topbar{position:fixed;top:0;left:0;right:0;height:52px;background:rgba(10,10,15,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 20px;z-index:50;}
+.topbar-logo{font-size:17px;font-weight:800;letter-spacing:-.5px;display:flex;align-items:center;gap:8px;white-space:nowrap;margin-right:8px;}
+.topbar-logo .li{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.topbar-logo span{color:var(--accent);}
+.global-search{position:relative;flex:0 0 240px;}
+.global-search input{width:100%;padding:7px 12px 7px 30px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;transition:border-color .2s;}
+.global-search input:focus{border-color:var(--accent);}
+.global-search .si{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;}
+.search-results{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;max-height:260px;overflow-y:auto;z-index:200;display:none;}
+.search-results.open{display:block;}
+.sr-item{padding:9px 13px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .15s;}
+.sr-item:last-child{border-bottom:none;}
+.sr-item:hover{background:var(--surface2);}
+.sr-name{font-size:12px;font-weight:600;}
+.sr-meta{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+.entity-filter{display:flex;gap:3px;align-items:center;}
+.entity-filter-label{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;white-space:nowrap;margin-right:2px;}
+.ef-btn{padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s;}
+.ef-btn.active{background:rgba(124,109,250,.15);border-color:rgba(124,109,250,.4);color:var(--accent);}
+.ef-btn.e-AIPL.active{background:rgba(124,109,250,.15);border-color:rgba(124,109,250,.4);color:#a99cfc;}
+.ef-btn.e-ATLLP.active{background:rgba(250,109,140,.15);border-color:rgba(250,109,140,.4);color:#fc9cb4;}
+.ef-btn.e-Bueno.active{background:rgba(109,250,188,.15);border-color:rgba(109,250,188,.4);color:#6dfabc;}
+.ef-btn.e-OILLP.active{background:rgba(250,188,109,.15);border-color:rgba(250,188,109,.4);color:#fabc6d;}
+.sync-bar{display:flex;align-items:center;gap:7px;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);white-space:nowrap;}
+.sync-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.sync-dot.idle{background:var(--muted);}
+.sync-dot.syncing{background:var(--warn);animation:pulse 1s infinite;}
+.sync-dot.ok{background:var(--accent3);}
+.sync-dot.error{background:var(--danger);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.topbar-btn{padding:5px 10px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.topbar-btn:hover{color:var(--text);border-color:var(--text);}
+.topbar-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+.topbar-btn.primary:hover{background:#9585fc;}
+.app{display:flex;min-height:100vh;padding-top:52px;}
+.sidebar{width:210px;min-height:calc(100vh - 52px);background:var(--surface);border-right:1px solid var(--border);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:52px;height:calc(100vh - 52px);overflow:hidden;}
+.nav-section{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);padding:10px 10px 5px;font-family:'JetBrains Mono',monospace;}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);transition:all .2s;border:none;background:transparent;width:100%;text-align:left;}
+.nav-item:hover{color:var(--text);background:var(--surface2);}
+.nav-item.active{color:var(--accent);background:rgba(124,109,250,.12);}
+.ni{font-size:14px;width:18px;text-align:center;}
+.sidebar-footer{margin-top:auto;padding:12px;background:var(--surface2);border-radius:10px;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.budget-bar{height:4px;background:var(--border);border-radius:2px;margin-top:5px;overflow:hidden;}
+.budget-fill{height:100%;background:linear-gradient(90deg,var(--accent3),var(--accent));border-radius:2px;}
+.main{flex:1;padding:24px 28px;overflow-y:auto;min-width:0;}
+.page{display:none;}
+.page.active{display:block;}
+.alerts-banner{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;}
+.alert-item{display:flex;align-items:center;gap:12px;padding:10px 15px;border-radius:10px;font-size:12px;font-weight:600;border:1px solid;}
+.alert-renewal{background:rgba(250,188,109,.08);border-color:rgba(250,188,109,.25);color:var(--warn);}
+.alert-price{background:rgba(255,79,109,.08);border-color:rgba(255,79,109,.25);color:var(--danger);}
+.alert-close{margin-left:auto;cursor:pointer;background:none;border:none;color:inherit;opacity:.6;font-size:14px;}
+.alert-close:hover{opacity:1;}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;}
+.page-header h1{font-size:24px;font-weight:800;letter-spacing:-1px;}
+.page-header p{color:var(--muted);font-size:12px;margin-top:3px;font-family:'JetBrains Mono',monospace;}
+.header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac,var(--accent));}
+.stat-card:nth-child(1){--ac:var(--accent);}
+.stat-card:nth-child(2){--ac:var(--accent2);}
+.stat-card:nth-child(3){--ac:var(--accent3);}
+.stat-card:nth-child(4){--ac:var(--warn);}
+.stat-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.stat-value{font-size:24px;font-weight:800;letter-spacing:-1px;margin:5px 0 3px;}
+.stat-meta{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.dash-grid{display:grid;grid-template-columns:1fr 300px;gap:16px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden;}
+.panel-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap;}
+.panel-title{font-size:13px;font-weight:700;}
+.filter-bar{display:flex;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap;background:rgba(26,26,37,.5);}
+.filter-bar select,.filter-bar input{padding:5px 9px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;outline:none;}
+.filter-bar select:focus{border-color:var(--accent);}
+.filter-bar select option{background:var(--surface2);}
+.filter-bar label{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.clear-filter{padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;font-family:'JetBrains Mono',monospace;cursor:pointer;}
+.clear-filter:hover{color:var(--accent2);border-color:var(--accent2);}
+.tabs{display:flex;gap:3px;}
+.tab{padding:4px 11px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:transparent;border:1px solid transparent;color:var(--muted);font-family:'Syne',sans-serif;transition:all .15s;}
+.tab.active{background:var(--surface2);border-color:var(--border);color:var(--text);}
+.tab.planned-tab.active{color:var(--planned);border-color:rgba(167,139,250,.3);background:rgba(167,139,250,.1);}
+table{width:100%;border-collapse:collapse;}
+thead tr{border-bottom:1px solid var(--border);}
+th{padding:9px 14px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);font-family:'JetBrains Mono',monospace;white-space:nowrap;cursor:pointer;user-select:none;}
+th:hover{color:var(--text);}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+td{padding:11px 14px;font-size:12px;vertical-align:middle;}
+.app-info{display:flex;align-items:center;gap:9px;}
+.app-logo{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.app-name{font-weight:700;font-size:12px;}
+.app-cat{font-size:10px;color:var(--muted);margin-top:1px;font-family:'JetBrains Mono',monospace;}
+.price{font-family:'JetBrains Mono',monospace;font-weight:500;font-size:12px;}
+.price-inc{font-size:10px;color:var(--danger);font-family:'JetBrains Mono',monospace;margin-top:1px;}
+.cycle-badge{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.renewal-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+.renewal-soon{color:var(--warn)!important;}
+.renewal-planned{color:var(--planned)!important;}
+.empty-row td{text-align:center;padding:28px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px;}
+.badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.badge.active{background:rgba(109,250,188,.12);color:var(--accent3);}
+.badge.trial{background:rgba(250,188,109,.12);color:var(--warn);}
+.badge.paused{background:rgba(107,107,128,.2);color:var(--muted);}
+.badge.planned{background:rgba(167,139,250,.15);color:var(--planned);}
+.badge.recurring{background:rgba(124,109,250,.12);color:var(--accent);}
+.badge.onetime,.badge.one-time{background:rgba(109,250,188,.1);color:var(--accent3);}
+.badge.not-renewed{background:rgba(255,79,109,.1);color:#ff7a93;}
+.badge.discontinued{background:rgba(107,107,128,.15);color:#888;}
+.badge.cancelled{background:rgba(250,188,109,.1);color:var(--warn);}
+.entity-badge{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:.5px;}
+.entity-AIPL{background:rgba(124,109,250,.15);color:#a99cfc;border:1px solid rgba(124,109,250,.25);}
+.entity-ATLLP{background:rgba(250,109,140,.15);color:#fc9cb4;border:1px solid rgba(250,109,140,.25);}
+.entity-Bueno{background:rgba(109,250,188,.15);color:#6dfabc;border:1px solid rgba(109,250,188,.25);}
+.entity-OILLP{background:rgba(250,188,109,.15);color:#fabc6d;border:1px solid rgba(250,188,109,.25);}
+.actions{display:flex;gap:5px;}
+.action-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all .15s;}
+.action-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(124,109,250,.1);}
+.side-panels{display:flex;flex-direction:column;gap:14px;}
+.renewal-item{display:flex;align-items:center;gap:9px;padding:10px 16px;border-bottom:1px solid var(--border);transition:background .15s;}
+.renewal-item:last-child{border-bottom:none;}
+.renewal-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.renewal-info{flex:1;}
+.renewal-name{font-size:12px;font-weight:600;}
+.renewal-days{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:1px;}
+.renewal-amount{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;}
+.forecast-month{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);}
+.forecast-month:last-child{border-bottom:none;}
+.fm-label{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);width:28px;flex-shrink:0;}
+.fm-bar-wrap{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.fm-bar{height:100%;border-radius:2px;}
+.fm-current .fm-bar{background:linear-gradient(90deg,var(--accent3),var(--accent));}
+.fm-future .fm-bar{background:rgba(167,139,250,.7);}
+.fm-planned-tag{font-size:9px;color:var(--planned);font-family:'JetBrains Mono',monospace;background:rgba(167,139,250,.1);padding:1px 4px;border-radius:3px;white-space:nowrap;}
+.fm-amount{font-family:'JetBrains Mono',monospace;font-size:11px;width:46px;text-align:right;flex-shrink:0;}
+.cat-item{display:flex;align-items:center;gap:8px;padding:8px 16px;}
+.cat-color{width:7px;height:7px;border-radius:2px;flex-shrink:0;}
+.cat-name{flex:1;font-size:11px;font-weight:600;}
+.cat-bar-bg{width:45px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.cat-bar-fill{height:100%;border-radius:2px;}
+.cat-amount{font-family:'JetBrains Mono',monospace;font-size:11px;}
+.chart-wrap{padding:14px 16px;}
+.chart-bars{display:flex;align-items:flex-end;gap:5px;height:70px;margin-top:10px;}
+.bar-group{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;}
+.bar{width:100%;border-radius:3px 3px 0 0;min-height:3px;cursor:pointer;transition:filter .2s;}
+.bar:hover{filter:brightness(1.3);}
+.bar-label{font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.disc-stat-bar{display:flex;gap:18px;padding:10px 18px;background:rgba(107,107,128,.06);border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.disc-stat{display:flex;flex-direction:column;gap:1px;}
+.disc-stat-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.disc-stat-val{font-size:15px;font-weight:800;letter-spacing:-.5px;}
+.savings-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;background:rgba(109,250,188,.1);color:var(--accent3);border-radius:5px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:600;}
+.ended-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);}
+.reason-tag{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-style:italic;}
+.restore-btn{padding:3px 8px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:10px;font-family:'Syne',sans-serif;font-weight:700;transition:all .15s;}
+.restore-btn:hover{border-color:var(--accent3);color:var(--accent3);}
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;}
+.chart-panel{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:18px;}
+.chart-panel h3{font-size:13px;font-weight:700;margin-bottom:3px;}
+.chart-panel .sub{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:14px;}
+.donut-wrap{display:flex;align-items:center;gap:16px;}
+.legend-row{display:flex;align-items:center;gap:7px;font-size:11px;margin-bottom:6px;}
+.legend-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.legend-label{flex:1;color:var(--muted);}
+.legend-val{font-family:'JetBrains Mono',monospace;font-weight:600;}
+.entity-bars,.sparkline-rows{display:flex;flex-direction:column;gap:9px;}
+.ent-bar-row,.sparkline-row{display:flex;align-items:center;gap:9px;}
+.ent-label{font-size:10px;font-family:'JetBrains Mono',monospace;width:46px;flex-shrink:0;}
+.ent-bar-bg,.spark-bar-bg{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden;}
+.ent-bar-fill,.spark-bar{height:100%;border-radius:4px;transition:width .6s ease;}
+.ent-val,.spark-val{font-size:10px;font-family:'JetBrains Mono',monospace;width:44px;text-align:right;}
+.spark-name{font-size:11px;font-weight:600;width:80px;flex-shrink:0;}
+.renewals-full .rfi{display:flex;align-items:center;gap:12px;padding:13px 18px;border-bottom:1px solid var(--border);transition:background .15s;}
+.renewals-full .rfi:hover{background:var(--surface2);}
+.rfi-left{flex:1;}
+.rfi-name{font-size:13px;font-weight:700;}
+.rfi-meta{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+.rfi-price{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;min-width:64px;text-align:right;}
+.rfi-days{font-size:17px;font-weight:800;letter-spacing:-.5px;text-align:center;min-width:44px;}
+.rfi-label{font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace;text-align:center;}
+.reports-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.report-card{background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden;}
+.report-card.full{grid-column:1/-1;}
+.report-header{padding:14px 18px;border-bottom:1px solid var(--border);}
+.report-title{font-size:13px;font-weight:700;}
+.report-sub{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:2px;}
+.report-body{padding:14px 18px;}
+.report-table{width:100%;border-collapse:collapse;font-size:11px;}
+.report-table th{text-align:left;padding:6px 8px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:'JetBrains Mono',monospace;border-bottom:1px solid var(--border);}
+.report-table td{padding:8px 8px;border-bottom:1px solid rgba(42,42,58,.5);font-family:'JetBrains Mono',monospace;}
+.report-table tr:last-child td{border-bottom:none;}
+.report-table tr:hover td{background:var(--surface2);}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);z-index:100;display:none;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;animation:modalIn .2s ease;}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(8px)}}
+.modal h2{font-size:17px;font-weight:800;letter-spacing:-.5px;margin-bottom:3px;}
+.modal-sub{font-size:11px;color:var(--muted);margin-bottom:18px;font-family:'JetBrains Mono',monospace;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+.form-group.full{grid-column:1/-1;}
+label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+input,select{padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;transition:border-color .2s;outline:none;}
+input:focus,select:focus{border-color:var(--accent);}
+select option{background:var(--surface2);}
+.modal-actions{display:flex;gap:8px;margin-top:18px;justify-content:flex-end;}
+.btn-cancel{padding:8px 16px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer;transition:all .15s;}
+.btn-cancel:hover{color:var(--text);border-color:var(--text);}
+.btn-save{padding:8px 20px;border-radius:7px;border:none;background:var(--accent);color:white;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer;transition:all .2s;}
+.btn-save:hover{background:#9585fc;}
+.import-zone{border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px;}
+.import-zone:hover,.import-zone.dragover{border-color:var(--accent);background:rgba(124,109,250,.05);}
+.template-note{background:var(--surface2);border-radius:8px;padding:10px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--muted);line-height:1.8;margin-bottom:10px;}
+.template-note strong{color:var(--accent3);}
+.preview-table{width:100%;border-collapse:collapse;font-size:10px;font-family:'JetBrains Mono',monospace;margin-top:8px;max-height:160px;overflow-y:auto;display:block;}
+.preview-table th{color:var(--muted);padding:4px 7px;border-bottom:1px solid var(--border);text-align:left;position:sticky;top:0;background:var(--surface);}
+.preview-table td{padding:4px 7px;border-bottom:1px solid rgba(42,42,58,.5);}
+.preview-table tr.valid td{color:var(--accent3);}
+.preview-table tr.invalid td{color:var(--accent2);}
+.dl-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--accent3);cursor:pointer;transition:all .15s;margin-bottom:8px;}
+.dl-btn:hover{border-color:var(--accent3);}
+.setup-steps{background:var(--surface2);border-radius:10px;padding:12px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.9;color:var(--muted);margin-bottom:14px;}
+.setup-steps strong{color:var(--text);}
+.step-num{color:var(--accent);}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-logo"><div class="li">⚡</div>Sub<span>Track</span></div>
+  <div class="global-search">
+    <span class="si">🔍</span>
+    <input type="text" id="gs-input" placeholder="Search subscriptions…" oninput="globalSearch(this.value)" onblur="setTimeout(closeSearch,200)">
+    <div class="search-results" id="gs-results"></div>
+  </div>
+  <div class="entity-filter">
+    <span class="entity-filter-label">Entity:</span>
+    <button class="ef-btn active" onclick="setEF('All',this)">All</button>
+    <button class="ef-btn e-AIPL"  onclick="setEF('AIPL',this)">AIPL</button>
+    <button class="ef-btn e-ATLLP" onclick="setEF('ATLLP',this)">ATLLP</button>
+    <button class="ef-btn e-Bueno" onclick="setEF('Bueno',this)">Bueno</button>
+    <button class="ef-btn e-OILLP" onclick="setEF('OILLP',this)">OILLP</button>
+  </div>
+  <div class="sync-bar">
+    <span class="sync-dot idle" id="sync-dot"></span>
+    <span id="sync-status">Not connected</span>
+    <button class="topbar-btn" onclick="loadFromSheets()" title="Refresh data">↻</button>
+    <button class="topbar-btn" onclick="showUrlPrompt()">⚙ Connect</button>
+    <button class="topbar-btn" onclick="openImport()">⬆ Import</button>
+    <button class="topbar-btn primary" onclick="openAdd()">+ Add</button>
+  </div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="nav-section">Navigation</div>
+    <button class="nav-item active" onclick="showPage('overview',this)"><span class="ni">◈</span>Overview</button>
+    <button class="nav-item" onclick="showPage('subscriptions',this)"><span class="ni">◫</span>Subscriptions</button>
+    <button class="nav-item" onclick="showPage('analytics',this)"><span class="ni">◑</span>Analytics</button>
+    <button class="nav-item" onclick="showPage('renewals',this)"><span class="ni">◷</span>Renewals</button>
+    <button class="nav-item" onclick="showPage('reports',this)"><span class="ni">📊</span>Reports</button>
+    <button class="nav-item" onclick="showPage('discontinued',this)"><span class="ni">🗂</span>Discontinued</button>
+    <div class="sidebar-footer">
+      <div style="color:var(--text);font-weight:700;margin-bottom:3px;">Monthly Budget</div>
+      <div id="sb-spend" style="font-size:11px;">$0 / $670</div>
+      <div class="budget-bar"><div class="budget-fill" id="sb-bar" style="width:0%"></div></div>
+      <div id="sb-pct" style="margin-top:4px;color:var(--accent3);font-size:10px;">0% utilized</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="alerts-banner" id="alerts-banner"></div>
+
+    <!-- OVERVIEW -->
+    <div class="page active" id="page-overview">
+      <div class="page-header">
+        <div><h1>Overview</h1><p id="header-meta">Loading…</p></div>
+      </div>
+      <div class="stats">
+        <div class="stat-card"><div class="stat-label">Monthly Spend</div><div class="stat-value" id="s-monthly">$0</div><div class="stat-meta" id="s-monthly-m">—</div></div>
+        <div class="stat-card"><div class="stat-label">Planned Pipeline</div><div class="stat-value" id="s-planned">$0</div><div class="stat-meta" id="s-planned-m">—</div></div>
+        <div class="stat-card"><div class="stat-label">Due This Week</div><div class="stat-value" id="s-week">$0</div><div class="stat-meta" id="s-week-m">—</div></div>
+        <div class="stat-card"><div class="stat-label">Price Increases</div><div class="stat-value" id="s-increases">0</div><div class="stat-meta" id="s-increases-m">—</div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Active Subscriptions</div>
+            <div class="tabs">
+              <button class="tab active" onclick="filterTab('all',this)">All</button>
+              <button class="tab" onclick="filterTab('active',this)">Active</button>
+              <button class="tab" onclick="filterTab('trial',this)">Trial</button>
+              <button class="tab planned-tab" onclick="filterTab('planned',this)">Planned</button>
+              <button class="tab" onclick="filterTab('paused',this)">Paused</button>
+            </div>
+          </div>
+          <table><thead><tr>
+            <th>Service</th><th>Entity</th><th>Price</th><th>Frequency</th><th>Type</th><th>Status</th><th>Renewal</th><th></th>
+          </tr></thead><tbody id="tbl-overview"></tbody></table>
+        </div>
+        <div class="side-panels">
+          <div class="panel"><div class="panel-header"><div class="panel-title">Upcoming Renewals</div></div><div id="renewal-list"></div></div>
+          <div class="panel"><div class="panel-header"><div class="panel-title">Spend Forecast</div><span style="font-size:9px;color:var(--planned);font-family:'JetBrains Mono',monospace;">incl. planned</span></div><div id="forecast-months"></div></div>
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title">By Category</div></div>
+            <div id="category-list"></div>
+            <div class="chart-wrap"><div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;">6-month trend</div><div class="chart-bars" id="chart-bars"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBSCRIPTIONS -->
+    <div class="page" id="page-subscriptions">
+      <div class="page-header">
+        <div><h1>Subscriptions</h1><p>Full register with multi-level filters &amp; sorting</p></div>
+        <div class="header-actions"><button class="topbar-btn primary" onclick="openAdd()">+ Add Subscription</button></div>
+      </div>
+      <div class="panel">
+        <div class="filter-bar">
+          <label>Status:</label>
+          <select id="fs-status" onchange="renderSubsPage()"><option value="">All</option><option>Active</option><option>Trial</option><option>Planned</option><option>Paused</option></select>
+          <label>Category:</label>
+          <select id="fs-cat" onchange="renderSubsPage()"><option value="">All</option><option>Dev Tools</option><option>Design</option><option>Productivity</option><option>Marketing</option><option>Infrastructure</option><option>Other</option></select>
+          <label>Cycle:</label>
+          <select id="fs-cycle" onchange="renderSubsPage()"><option value="">All</option><option>Monthly</option><option>Annual</option><option>Quarterly</option></select>
+          <label>Type:</label>
+          <select id="fs-type" onchange="renderSubsPage()"><option value="">All</option><option>Recurring</option><option>One-time</option></select>
+          <label>Team:</label>
+          <select id="fs-team" onchange="renderSubsPage()"><option value="">All</option><option>Engineering</option><option>Design</option><option>Marketing</option><option>Operations</option><option>Finance</option><option>All Teams</option></select>
+          <button class="clear-filter" onclick="clearSubFilters()">✕ Clear</button>
+        </div>
+        <table><thead><tr>
+          <th onclick="sortBy('name')">Service ↕</th>
+          <th onclick="sortBy('entity')">Entity ↕</th>
+          <th onclick="sortBy('team')">Team ↕</th>
+          <th onclick="sortBy('price')">Price ↕</th>
+          <th>Frequency</th>
+          <th>Expense Type</th>
+          <th onclick="sortBy('userCount')">Users ↕</th>
+          <th>Status</th>
+          <th onclick="sortBy('renewal')">Renewal ↕</th>
+          <th></th>
+        </tr></thead><tbody id="tbl-subs"></tbody></table>
+      </div>
+    </div>
+
+    <!-- ANALYTICS -->
+    <div class="page" id="page-analytics">
+      <div class="page-header"><div><h1>Analytics</h1><p>Spend breakdown and visual insights</p></div></div>
+      <div class="analytics-grid">
+        <div class="chart-panel"><h3>Spend by Entity</h3><div class="sub">Monthly active spend</div><div class="entity-bars" id="entity-bars"></div></div>
+        <div class="chart-panel"><h3>Category Breakdown</h3><div class="sub">Active subscriptions</div>
+          <div class="donut-wrap">
+            <svg width="90" height="90" viewBox="0 0 100 100" id="donut-svg"></svg>
+            <div id="donut-legend"></div>
+          </div>
+        </div>
+      </div>
+      <div class="analytics-grid">
+        <div class="chart-panel"><h3>Expense Type Split</h3><div class="sub">Recurring vs One-time</div><div id="type-split"></div></div>
+        <div class="chart-panel"><h3>Top by Cost</h3><div class="sub">Monthly equivalent</div><div class="sparkline-rows" id="top-subs"></div></div>
+      </div>
+      <div class="chart-panel" style="margin-top:14px;"><h3>6-Month Trend</h3><div class="sub">Historical monthly spend</div><div class="chart-bars" id="analytics-chart" style="height:90px;margin-top:12px;"></div></div>
+    </div>
+
+    <!-- RENEWALS -->
+    <div class="page" id="page-renewals">
+      <div class="page-header"><div><h1>Renewals</h1><p>All upcoming renewals sorted by date</p></div></div>
+      <div class="panel">
+        <div class="filter-bar">
+          <label>Window:</label>
+          <select id="rf-days" onchange="renderRenewalsPage()"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="all">All upcoming</option></select>
+          <label>Status:</label>
+          <select id="rf-status" onchange="renderRenewalsPage()"><option value="">All</option><option>Active</option><option>Trial</option><option>Planned</option></select>
+        </div>
+        <div class="renewals-full" id="renewals-full"></div>
+      </div>
+    </div>
+
+    <!-- REPORTS -->
+    <div class="page" id="page-reports">
+      <div class="page-header"><div><h1>Reports</h1><p>Detailed spend analysis across all dimensions</p></div></div>
+      <div class="reports-grid">
+        <div class="report-card"><div class="report-header"><div class="report-title">Monthly Spend by Entity</div><div class="report-sub">Active + Trial</div></div><div class="report-body" id="rep-entity"></div></div>
+        <div class="report-card"><div class="report-header"><div class="report-title">Spend by Category</div><div class="report-sub">Monthly equivalent</div></div><div class="report-body" id="rep-cat"></div></div>
+        <div class="report-card"><div class="report-header"><div class="report-title">Upcoming Renewals (30 days)</div><div class="report-sub">Sorted by date</div></div><div class="report-body" id="rep-renewals"></div></div>
+        <div class="report-card"><div class="report-header"><div class="report-title">Price Increase History</div><div class="report-sub">Detected increases</div></div><div class="report-body" id="rep-prices"></div></div>
+        <div class="report-card full"><div class="report-header"><div class="report-title">Discontinued Savings Report</div><div class="report-sub">Monthly savings from cancelled subscriptions</div></div><div class="report-body" id="rep-disc"></div></div>
+      </div>
+    </div>
+
+    <!-- DISCONTINUED -->
+    <div class="page" id="page-discontinued">
+      <div class="page-header">
+        <div><h1>Discontinued &amp; Not Renewed</h1><p>Cancelled, lapsed and discontinued subscriptions</p></div>
+        <div class="header-actions"><button class="topbar-btn primary" onclick="openAddDisc()">+ Add Entry</button></div>
+      </div>
+      <div class="panel">
+        <div class="disc-stat-bar" id="disc-stat-bar"></div>
+        <div class="filter-bar">
+          <label>Type:</label>
+          <select id="df-type" onchange="renderDiscPage()"><option value="">All</option><option value="not-renewed">Not Renewed</option><option value="discontinued">Discontinued</option><option value="cancelled">Cancelled</option></select>
+          <label>Entity:</label>
+          <select id="df-entity" onchange="renderDiscPage()"><option value="">All</option><option>AIPL</option><option>ATLLP</option><option>Bueno</option><option>OILLP</option></select>
+        </div>
+        <table><thead><tr>
+          <th>Service</th><th>Entity</th><th>Last Price</th><th>Type</th><th>Ended On</th><th>Monthly Saving</th><th>Reason</th><th></th>
+        </tr></thead><tbody id="tbl-disc"></tbody></table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <h2 id="modal-title">Add Subscription</h2><p class="modal-sub">Fill in the details below</p>
+    <div class="form-grid">
+      <div class="form-group full"><label>Service Name</label><input type="text" id="f-name" placeholder="e.g. GitHub Pro"/></div>
+      <div class="form-group"><label>Price</label><input type="number" id="f-price" placeholder="0.00" step="0.01"/></div>
+      
+      <div class="form-group"><label>Billing Cycle / Frequency</label><select id="f-cycle"><option>Monthly</option><option>Annual</option><option>Quarterly</option></select></div>
+      <div class="form-group"><label>Expense Type</label><select id="f-exptype"><option>Recurring</option><option>One-time</option></select></div>
+      <div class="form-group"><label>Category</label><select id="f-cat"><option>Dev Tools</option><option>Design</option><option>Productivity</option><option>Marketing</option><option>Infrastructure</option><option>Other</option></select></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Active</option><option>Trial</option><option>Planned</option><option>Paused</option></select></div>
+      <div class="form-group"><label>Entity</label><select id="f-entity"><option>AIPL</option><option>ATLLP</option><option>Bueno</option><option>OILLP</option></select></div>
+      <div class="form-group"><label>Team</label><select id="f-team"><option>Engineering</option><option>Design</option><option>Marketing</option><option>Operations</option><option>Finance</option><option>All Teams</option></select></div>
+      <div class="form-group"><label>User Count</label><input type="number" id="f-users" placeholder="0" min="0"/></div>
+      <div class="form-group full"><label>Next Renewal / Start Date</label><input type="date" id="f-date"/></div>
+      <div class="form-group full"><label>Notes</label><input type="text" id="f-notes" placeholder="Optional notes…"/></div>
+    </div>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeAdd()">Cancel</button><button class="btn-save" onclick="saveSub()">Save</button></div>
+  </div>
+</div>
+
+<!-- DISC MODAL -->
+<div class="modal-overlay" id="disc-modal">
+  <div class="modal">
+    <h2 id="disc-modal-title">Add Discontinued Entry</h2><p class="modal-sub">Record a cancelled or lapsed subscription</p>
+    <div class="form-grid">
+      <div class="form-group full"><label>Service Name</label><input type="text" id="d-name" placeholder="e.g. Zendesk"/></div>
+      <div class="form-group"><label>Last Price</label><input type="number" id="d-price" placeholder="0.00" step="0.01"/></div>
+      <div class="form-group"><label>Billing Cycle</label><select id="d-cycle"><option>Monthly</option><option>Annual</option><option>Quarterly</option></select></div>
+      <div class="form-group"><label>Category</label><select id="d-cat"><option>Dev Tools</option><option>Design</option><option>Productivity</option><option>Marketing</option><option>Infrastructure</option><option>Other</option></select></div>
+      <div class="form-group"><label>Entity</label><select id="d-entity"><option>AIPL</option><option>ATLLP</option><option>Bueno</option><option>OILLP</option></select></div>
+      <div class="form-group"><label>Type</label><select id="d-type"><option value="not-renewed">Not Renewed</option><option value="discontinued">Discontinued</option><option value="cancelled">Cancelled</option></select></div>
+      <div class="form-group full"><label>Ended On</label><input type="date" id="d-date"/></div>
+      <div class="form-group full"><label>Reason / Notes</label><input type="text" id="d-reason" placeholder="e.g. Switched to alternative…"/></div>
+    </div>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeAddDisc()">Cancel</button><button class="btn-save" onclick="saveDisc()">Save</button></div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="import-modal">
+  <div class="modal">
+    <h2>Import Subscriptions</h2><p class="modal-sub">Upload CSV or Excel file</p>
+    <div class="template-note"><strong>Columns:</strong> name · price · prevPrice · cycle · category · status · entity · renewal · notes · team · usercount · expensetype</div>
+    <button class="dl-btn" onclick="dlTemplate()">⬇ Download Template</button>
+    <div class="import-zone" id="import-zone" onclick="document.getElementById('file-input').click()">
+      <div style="font-size:26px;margin-bottom:6px;">📂</div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:3px;">Drop file here or click to browse</div>
+      <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;">Supports .csv, .xlsx, .xls</div>
+    </div>
+    <input type="file" id="file-input" style="display:none" accept=".csv,.xlsx,.xls" onchange="handleFile(event)"/>
+    <div id="import-preview" style="display:none">
+      <div id="import-count" style="font-size:11px;color:var(--accent3);font-family:'JetBrains Mono',monospace;margin-bottom:5px;"></div>
+      <table class="preview-table"><thead><tr><th>Name</th><th>Price</th><th>Entity</th><th>Status</th><th>Renewal</th><th>✓</th></tr></thead><tbody id="preview-body"></tbody></table>
+    </div>
+    <div class="modal-actions"><button class="btn-cancel" onclick="closeImport()">Cancel</button><button class="btn-save" id="btn-import" style="display:none" onclick="confirmImport()">Import All</button></div>
+  </div>
+</div>
+
+<!-- CONNECT MODAL -->
+<div class="modal-overlay" id="url-modal">
+  <div class="modal" style="width:500px;">
+    <h2>🔗 Connect Google Sheets</h2><p class="modal-sub">Live sync via JSONP — works by double-clicking the HTML file</p>
+    <div class="setup-steps">
+      <div style="color:var(--accent3);font-weight:700;margin-bottom:6px;">Setup steps:</div>
+      <div><span class="step-num">1.</span> Open Google Sheet → <strong>Extensions → Apps Script</strong></div>
+      <div><span class="step-num">2.</span> Paste <strong>GoogleAppsScript.gs</strong> → Run <strong>initialSetup</strong> from inside the Sheet</div>
+      <div><span class="step-num">3.</span> Deploy → New Deployment → <strong>Web App</strong></div>
+      <div><span class="step-num">4.</span> Execute as: <strong>Me</strong> | Access: <strong>Anyone</strong> → Deploy</div>
+      <div><span class="step-num">5.</span> Copy the <strong>/exec URL</strong> → paste below</div>
+    </div>
+    <div class="form-group full" style="margin-bottom:10px;"><label>Apps Script Web App URL</label><input type="url" id="script-url-input" placeholder="https://script.google.com/macros/s/…/exec" style="font-family:'JetBrains Mono',monospace;font-size:11px;"/></div>
+    <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-bottom:4px;">🔒 Stored only in your browser's localStorage.</div>
+    <div class="modal-actions">
+      <button class="btn-cancel" style="color:var(--danger);border-color:rgba(255,79,109,.3);" onclick="clearSU();document.getElementById('url-modal').classList.remove('open')">Disconnect</button>
+      <button class="btn-cancel" onclick="document.getElementById('url-modal').classList.remove('open')">Cancel</button>
+      <button class="btn-save" onclick="saveSU()">Connect &amp; Sync</button>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center;padding:18px 32px 24px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#2a2a3a;border-top:1px solid #1a1a25;margin-top:8px;position:relative;z-index:1;">
+  This dashboard is prepared by&nbsp;<span style="color:#a99cfc;font-weight:700;">Prince Senjaliya</span>&nbsp;&nbsp;·&nbsp;&nbsp;Contact:&nbsp;<a href="mailto:princesenjaliya@callhippo.com" style="color:#6dfabc;text-decoration:none;font-weight:600;">princesenjaliya@callhippo.com</a>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const EMOJIS={Dev_Tools:'🛠️',Design:'🎨',Productivity:'⚡',Marketing:'📣',Infrastructure:'🖥️',Other:'📦'};
+const EMO=k=>EMOJIS[k.replace(/\s/g,'_')]||'📦';
+const COLORS={'Dev Tools':'#7c6dfa','Design':'#fa6d8c','Productivity':'#6dfabc','Marketing':'#fabc6d','Infrastructure':'#6dbeFA','Other':'#a0a0b0'};
+const ENTITIES=['AIPL','ATLLP','Bueno','OILLP'];
+const STATUSES=['Active','Trial','Planned','Paused'];
+const CYCLES=['Monthly','Annual','Quarterly'];
+const CATS=['Dev Tools','Design','Productivity','Marketing','Infrastructure','Other'];
+const ENT_COLORS={AIPL:'#a99cfc',ATLLP:'#fc9cb4',Bueno:'#6dfabc',OILLP:'#fabc6d'};
+
+let SCRIPT_URL=localStorage.getItem('subtrack_script_url')||'';
+let subs=[],discSubs=[],gef='All',tabF='all',sortK='',sortD=1,editIdx=null,discEditIdx=null,pendingImport=[],isSyncing=false,curPage='overview';
+const BUDGET=670;
+
+// HELPERS
+const du=d=>{const dt=new Date(d),n=new Date();n.setHours(0,0,0,0);return Math.round((dt-n)/86400000);};
+const mp=s=>{if(s.cycle==='Annual')return s.price/12;if(s.cycle==='Quarterly')return s.price/3;return s.price||0;};
+const fM=n=>'$'+Math.round(n).toLocaleString('en-US');
+const fD=n=>'$'+(+n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const byE=arr=>gef==='All'?arr:arr.filter(s=>s.entity===gef);
+const active=()=>byE(subs.filter(s=>s.status==='Active'||s.status==='Trial'));
+
+// NAV
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn)btn.classList.add('active');
+  curPage=name; renderPage(name);
+}
+function renderPage(n){
+  if(n==='overview')renderOverview();
+  else if(n==='subscriptions')renderSubsPage();
+  else if(n==='analytics')renderAnalytics();
+  else if(n==='renewals')renderRenewalsPage();
+  else if(n==='reports')renderReports();
+  else if(n==='discontinued')renderDiscPage();
+}
+function renderAll(){renderAlerts();renderStats();renderPage(curPage);renderSidebar();}
+
+// ENTITY FILTER
+function setEF(e,btn){gef=e;document.querySelectorAll('.ef-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderAll();}
+
+// SEARCH
+function globalSearch(q){
+  const box=document.getElementById('gs-results');
+  if(!q.trim()){box.classList.remove('open');return;}
+  const m=subs.filter(s=>[s.name,s.entity,s.cat,s.team||''].join(' ').toLowerCase().includes(q.toLowerCase())).slice(0,8);
+  box.innerHTML=m.length?m.map(s=>`<div class="sr-item" onclick="jumpTo('${s.name.replace(/'/g,'\\\'')}')">\
+    <div class="sr-name">${s.name} <span class="entity-badge entity-${s.entity}" style="margin-left:5px;">${s.entity}</span></div>\
+    <div class="sr-meta">${s.cat} · ${fD(s.price)}/${s.cycle} · ${s.status}${s.team?' · '+s.team:''}</div></div>`).join(''):
+    '<div class="sr-item"><div class="sr-name" style="color:var(--muted)">No results</div></div>';
+  box.classList.add('open');
+}
+function closeSearch(){document.getElementById('gs-results').classList.remove('open');}
+function jumpTo(name){
+  closeSearch();document.getElementById('gs-input').value='';
+  showPage('subscriptions',document.querySelectorAll('.nav-item')[1]);
+}
+
+// JSONP SYNC
+function setSS(state,msg){const el=document.getElementById('sync-status'),dot=document.getElementById('sync-dot');if(el)el.textContent=msg;if(dot)dot.className='sync-dot '+state;}
+let _cb=0;
+function jGet(url,cb){
+  const n='__st_'+(++_cb),s=document.createElement('script');
+  const done=()=>{delete window[n];s.parentNode&&s.parentNode.removeChild(s);};
+  window[n]=d=>{done();cb(null,d);};s.onerror=()=>{done();cb(new Error('Network error'));};
+  s.src=url+(url.includes('?')?'&':'?')+'callback='+n+'&_='+Date.now();
+  document.head.appendChild(s);
+  setTimeout(()=>{if(window[n]){done();cb(new Error('Timeout'));}},15000);
+}
+function jPost(url,payload,cb){
+  const n='__st_'+(++_cb),s=document.createElement('script');
+  const done=()=>{delete window[n];s.parentNode&&s.parentNode.removeChild(s);};
+  window[n]=d=>{done();cb(null,d);};s.onerror=()=>{done();cb(new Error('Failed'));};
+  s.src=url+(url.includes('?')?'&':'?')+'callback='+n+'&action=save_all&data='+encodeURIComponent(JSON.stringify(payload))+'&_='+Date.now();
+  document.head.appendChild(s);setTimeout(()=>{if(window[n]){done();cb(new Error('Timeout'));}},20000);
+}
+function loadFromSheets(){
+  if(!SCRIPT_URL){showUrlPrompt();return;}
+  setSS('syncing','Fetching…');
+  jGet(SCRIPT_URL,function(err,data){
+    if(err){setSS('error','Failed: '+err.message);return;}
+    if(!data.success){setSS('error','Error: '+(data.error||'?'));return;}
+    subs=(data.subs||[]).map(nSub);discSubs=(data.disc||[]).map(nDisc);
+    setSS('ok','Synced · '+new Date().toLocaleTimeString());renderAll();
+  });
+}
+function saveToSheets(){
+  if(!SCRIPT_URL||isSyncing)return;
+  isSyncing=true;setSS('syncing','Saving…');
+  jPost(SCRIPT_URL,{action:'save_all',subs,disc:discSubs},function(err,data){
+    isSyncing=false;
+    if(err||!data.success){setSS('error','Save failed');return;}
+    setSS('ok','Saved · '+new Date().toLocaleTimeString());
+  });
+}
+function nSub(r){return{name:String(r.name||'').trim(),price:parseFloat(r.price)||0,prevPrice:(r.prevprice!=null&&r.prevprice!=='')?parseFloat(r.prevprice):null,cycle:r.cycle||'Monthly',cat:r.category||'Other',status:r.status||'Active',entity:r.entity||'AIPL',renewal:r.renewal?String(r.renewal).slice(0,10):'',notes:r.notes||'',team:r.team||'',userCount:parseInt(r.usercount)||0,expType:r.expensetype||'Recurring'};}
+function nDisc(r){return{name:String(r.name||'').trim(),price:parseFloat(r.price)||0,cycle:r.cycle||'Monthly',cat:r.category||'Other',entity:r.entity||'AIPL',type:r.type||'not-renewed',endDate:r.enddate?String(r.enddate).slice(0,10):'',reason:r.reason||''};}
+function showUrlPrompt(){document.getElementById('script-url-input').value=SCRIPT_URL||'';document.getElementById('url-modal').classList.add('open');}
+function saveSU(){const u=document.getElementById('script-url-input').value.trim();if(!u.startsWith('https://script.google.com')){alert('Invalid URL');return;}SCRIPT_URL=u;localStorage.setItem('subtrack_script_url',u);document.getElementById('url-modal').classList.remove('open');loadFromSheets();}
+function clearSU(){localStorage.removeItem('subtrack_script_url');SCRIPT_URL='';setSS('idle','Not connected');}
+
+// ALERTS
+function renderAlerts(){
+  const b=document.getElementById('alerts-banner');const al=[];
+  const soon=byE(subs).filter(s=>s.status!=='Planned'&&s.status!=='Paused'&&du(s.renewal)>=0&&du(s.renewal)<=5);
+  if(soon.length)al.push(`<div class="alert-item alert-renewal"><span>⏰</span><span><strong>${soon.length} renewal${soon.length>1?'s':''} due within 5 days:</strong> ${soon.map(s=>s.name).join(', ')}</span><button class="alert-close" onclick="this.parentElement.remove()">✕</button></div>`);
+  byE(subs).filter(s=>s.prevPrice&&s.price>s.prevPrice).forEach(s=>al.push(`<div class="alert-item alert-price"><span>📈</span><span><strong>${s.name}</strong> price increased ${fD(s.prevPrice)} → ${fD(s.price)}</span><button class="alert-close" onclick="this.parentElement.remove()">✕</button></div>`));
+  b.innerHTML=al.join('');
+}
+
+// STATS
+function renderStats(){
+  const act=byE(subs.filter(s=>s.status==='Active'||s.status==='Trial'));
+  const pln=byE(subs.filter(s=>s.status==='Planned'));
+  const mon=act.reduce((a,s)=>a+mp(s),0);
+  const plnM=pln.reduce((a,s)=>a+mp(s),0);
+  const wks=byE(subs).filter(s=>s.status!=='Planned'&&s.status!=='Paused'&&du(s.renewal)>=0&&du(s.renewal)<=7);
+  const wkc=wks.reduce((a,s)=>a+s.price,0);
+  const inc=byE(subs).filter(s=>s.prevPrice&&s.price>s.prevPrice);
+  document.getElementById('s-monthly').textContent=fM(mon);
+  document.getElementById('s-monthly-m').textContent=act.length+' active services';
+  document.getElementById('s-planned').textContent=fM(plnM);
+  document.getElementById('s-planned-m').textContent=pln.length+' planned';
+  document.getElementById('s-week').textContent=fM(wkc);
+  document.getElementById('s-week-m').innerHTML=`<span${wks.length?` style="color:var(--warn)"`:''}>${wks.length} renewal${wks.length!==1?'s':''}</span>`;
+  document.getElementById('s-increases').textContent=inc.length;
+  document.getElementById('s-increases-m').innerHTML=inc.length?`<span style="color:var(--danger)">price alerts</span>`:'none detected';
+  document.getElementById('header-meta').textContent=`↳ ${new Date().toLocaleString('en-US',{month:'short',year:'numeric'})} · ${act.length} active · ${pln.length} planned${gef!=='All'?' · '+gef:''}`;
+}
+function renderSidebar(){
+  const act=byE(subs.filter(s=>s.status==='Active'||s.status==='Trial'));
+  const mon=act.reduce((a,s)=>a+mp(s),0);
+  const pct=Math.min(100,Math.round(mon/BUDGET*100));
+  document.getElementById('sb-spend').textContent=`${fM(mon)} / ${fM(BUDGET)}`;
+  document.getElementById('sb-bar').style.width=pct+'%';
+  document.getElementById('sb-pct').textContent=pct+'% utilized';
+}
+
+// ROW BUILDER
+function buildRow(s,idx,showTeam,showUsers){
+  const days=du(s.renewal),soon=s.status!=='Planned'&&days>=0&&days<=5;
+  const col=COLORS[s.cat]||'#a0a0b0',isInc=s.prevPrice&&s.price>s.prevPrice,isP=s.status==='Planned';
+  const sm={Active:'active',Trial:'trial',Planned:'planned',Paused:'paused'};
+  const dm={Active:'●',Trial:'◐',Planned:'◇',Paused:'○'};
+  const ds=isP?(days>=0?`starts ${days}d`:'overdue'):(days===0?'today':days<0?`${Math.abs(days)}d ago`:`in ${days}d`);
+  const rc=isP?'renewal-planned':soon?'renewal-soon':'';
+  let r=`<tr><td><div class="app-info"><div class="app-logo" style="background:${col}22;color:${col};">${EMO(s.cat)}</div><div><div class="app-name">${s.name}</div><div class="app-cat">${s.cat}</div></div></div></td>`;
+  r+=`<td><span class="entity-badge entity-${s.entity}">${s.entity}</span></td>`;
+  if(showTeam)r+=`<td><span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--muted);">${s.team||'—'}</span></td>`;
+  r+=`<td><div class="price">${fD(s.price)}</div>${isInc?`<div class="price-inc">↑ was ${fD(s.prevPrice)}</div>`:''}</td>`;
+  r+=`<td><span class="cycle-badge">${s.cycle}</span></td>`;
+  r+=`<td><span class="badge ${(s.expType||'Recurring').toLowerCase().replace('-','')}">${s.expType||'Recurring'}</span></td>`;
+  if(showUsers)r+=`<td><span style="font-family:'JetBrains Mono',monospace;font-size:11px;">${s.userCount||0}</span></td>`;
+  r+=`<td><span class="badge ${sm[s.status]}">${dm[s.status]} ${s.status}</span></td>`;
+  r+=`<td><div class="renewal-date ${rc}">${s.renewal}<br><span style="font-size:9px;">${ds}</span></div></td>`;
+  r+=`<td><div class="actions"><button class="action-btn" onclick="editSub(${idx})">✎</button><button class="action-btn" onclick="delSub(${idx})">✕</button></div></td></tr>`;
+  return r;
+}
+
+// OVERVIEW
+function renderOverview(){
+  const tbody=document.getElementById('tbl-overview');
+  let data=byE(subs);if(tabF!=='all')data=data.filter(s=>s.status.toLowerCase()===tabF);
+  tbody.innerHTML=data.length?data.map(s=>buildRow(s,subs.indexOf(s),false,false)).join(''):
+    '<tr class="empty-row"><td colspan="8">No subscriptions. Click + Add or ⬆ Import.</td></tr>';
+
+  // Renewals
+  const sorted=byE([...subs]).filter(s=>du(s.renewal)>=0&&s.status!=='Paused').sort((a,b)=>du(a.renewal)-du(b.renewal)).slice(0,6);
+  document.getElementById('renewal-list').innerHTML=sorted.map(s=>{
+    const d=du(s.renewal),col=COLORS[s.cat]||'#a0a0b0';
+    return `<div class="renewal-item"><div class="renewal-dot" style="background:${col}"></div><div class="renewal-info"><div class="renewal-name">${s.name}</div><div class="renewal-days">${d===0?'Today!':d===1?'Tomorrow':`in ${d}d`}</div></div><div class="renewal-amount" style="color:${col}">${fM(s.price)}</div></div>`;
+  }).join('');
+
+  // Forecast
+  const now=new Date();const act2=byE(subs.filter(s=>s.status==='Active'||s.status==='Trial'));const pln2=byE(subs.filter(s=>s.status==='Planned'));
+  const months=[];for(let i=0;i<6;i++){const d=new Date(now.getFullYear(),now.getMonth()+i,1);months.push({label:d.toLocaleString('en-US',{month:'short'}),y:d.getFullYear(),m:d.getMonth(),cur:i===0});}
+  const rows=months.map(m=>{
+    const as=act2.reduce((a,s)=>a+mp(s),0);
+    const pa=pln2.filter(s=>{const rd=new Date(s.renewal);return rd.getFullYear()<m.y||(rd.getFullYear()===m.y&&rd.getMonth()<=m.m);}).reduce((a,s)=>a+mp(s),0);
+    return{...m,total:as+pa,planned:pa};
+  });
+  const maxF=Math.max(...rows.map(r=>r.total),1);
+  document.getElementById('forecast-months').innerHTML=rows.map((r,i)=>`<div class="forecast-month ${i===0?'fm-current':'fm-future'}"><div class="fm-label">${r.label}</div><div class="fm-bar-wrap"><div class="fm-bar" style="width:${Math.round(r.total/maxF*100)}%"></div></div>${r.planned>0?`<span class="fm-planned-tag">+${fM(r.planned)}</span>`:''}<div class="fm-amount">${fM(r.total)}</div></div>`).join('');
+
+  // Categories
+  const ct={};act2.forEach(s=>{ct[s.cat]=(ct[s.cat]||0)+mp(s);});
+  const ca=Object.entries(ct).sort((a,b)=>b[1]-a[1]);const mc=ca[0]?.[1]||1;
+  document.getElementById('category-list').innerHTML=ca.map(([c,a])=>`<div class="cat-item"><div class="cat-color" style="background:${COLORS[c]||'#a0a0b0'}"></div><div class="cat-name">${c}</div><div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${Math.round(a/mc*100)}%;background:${COLORS[c]||'#a0a0b0'}"></div></div><div class="cat-amount">${fM(a)}</div></div>`).join('');
+
+  // Chart
+  const mv=['Sep','Oct','Nov','Dec','Jan','Feb'],vv=[312,380,395,420,416,448],mx=Math.max(...vv);
+  document.getElementById('chart-bars').innerHTML=mv.map((m,i)=>`<div class="bar-group"><div class="bar" style="height:${Math.round(vv[i]/mx*70)}px;background:linear-gradient(180deg,${i===5?'var(--accent3)':'var(--accent)'},rgba(124,109,250,.15))" title="${m}: $${vv[i]}"></div><div class="bar-label">${m}</div></div>`).join('');
+}
+function filterTab(f,btn){tabF=f;document.querySelectorAll('#page-overview .tab').forEach(t=>t.classList.remove('active'));btn.classList.add('active');renderOverview();}
+
+// SUBSCRIPTIONS PAGE
+function sortBy(k){if(sortK===k)sortD*=-1;else{sortK=k;sortD=1;}renderSubsPage();}
+function clearSubFilters(){['fs-status','fs-cat','fs-cycle','fs-type','fs-team'].forEach(id=>document.getElementById(id).value='');renderSubsPage();}
+function renderSubsPage(){
+  let data=byE([...subs]);
+  const st=document.getElementById('fs-status').value,ct=document.getElementById('fs-cat').value,cy=document.getElementById('fs-cycle').value,ty=document.getElementById('fs-type').value,tm=document.getElementById('fs-team').value;
+  if(st)data=data.filter(s=>s.status===st);if(ct)data=data.filter(s=>s.cat===ct);if(cy)data=data.filter(s=>s.cycle===cy);if(ty)data=data.filter(s=>(s.expType||'Recurring')===ty);if(tm)data=data.filter(s=>s.team===tm);
+  if(sortK)data.sort((a,b)=>{let av=a[sortK]??'',bv=b[sortK]??'';if(sortK==='price'||sortK==='userCount'){av=parseFloat(av)||0;bv=parseFloat(bv)||0;}return av<bv?-sortD:av>bv?sortD:0;});
+  const tbody=document.getElementById('tbl-subs');
+  tbody.innerHTML=data.length?data.map(s=>buildRow(s,subs.indexOf(s),true,true)).join(''):
+    '<tr class="empty-row"><td colspan="10">No subscriptions match filters</td></tr>';
+}
+
+// ANALYTICS
+function renderAnalytics(){
+  const act=active();
+  // Entity bars
+  const et={};ENTITIES.forEach(e=>{et[e]=byE(subs.filter(s=>s.status==='Active'||s.status==='Trial')).filter(s=>s.entity===e).reduce((a,s)=>a+mp(s),0);});
+  const me=Math.max(...Object.values(et),1);
+  document.getElementById('entity-bars').innerHTML=ENTITIES.map(e=>`<div class="ent-bar-row"><div class="ent-label"><span class="entity-badge entity-${e}">${e}</span></div><div class="ent-bar-bg"><div class="ent-bar-fill" style="width:${Math.round(et[e]/me*100)}%;background:${ENT_COLORS[e]}"></div></div><div class="ent-val">${fM(et[e])}</div></div>`).join('');
+  // Donut
+  const catT={};act.forEach(s=>{catT[s.cat]=(catT[s.cat]||0)+mp(s);});
+  const catA=Object.entries(catT).sort((a,b)=>b[1]-a[1]);const tot=catA.reduce((a,[,v])=>a+v,0)||1;
+  let off=0;const r=35,svg=document.getElementById('donut-svg');
+  svg.innerHTML=catA.map(([c,a])=>{const pct=a/tot,ang=pct*2*Math.PI,x1=50+r*Math.sin(off),y1=50-r*Math.cos(off);off+=ang;const x2=50+r*Math.sin(off),y2=50-r*Math.cos(off);return`<path d="M50,50 L${x1},${y1} A${r},${r} 0 ${pct>.5?1:0},1 ${x2},${y2} Z" fill="${COLORS[c]||'#a0a0b0'}" opacity=".85"/>`;}).join('')+`<circle cx="50" cy="50" r="19" fill="var(--surface)"/>`;
+  document.getElementById('donut-legend').innerHTML=catA.slice(0,6).map(([c,a])=>`<div class="legend-row"><div class="legend-dot" style="background:${COLORS[c]||'#a0a0b0'}"></div><div class="legend-label">${c}</div><div class="legend-val">${fM(a)}</div></div>`).join('');
+  // Type split
+  const rec=act.filter(s=>(s.expType||'Recurring')==='Recurring').reduce((a,s)=>a+mp(s),0);
+  const one=act.filter(s=>s.expType==='One-time').reduce((a,s)=>a+mp(s),0);const t2=(rec+one)||1;
+  document.getElementById('type-split').innerHTML=`<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;"><span style="color:var(--accent)">● Recurring</span><span style="font-family:'JetBrains Mono',monospace;">${fM(rec)}/mo · ${Math.round(rec/t2*100)}%</span></div><div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;width:${Math.round(rec/t2*100)}%;background:var(--accent);border-radius:4px;"></div></div><div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;"><span style="color:var(--accent3)">● One-time</span><span style="font-family:'JetBrains Mono',monospace;">${fM(one)}/mo · ${Math.round(one/t2*100)}%</span></div><div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;"><div style="height:100%;width:${Math.round(one/t2*100)}%;background:var(--accent3);border-radius:4px;"></div></div></div><div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;">Total: ${fM(rec+one)}/mo</div>`;
+  // Top subs
+  const top=[...act].sort((a,b)=>mp(b)-mp(a)).slice(0,8);const mt=mp(top[0])||1;
+  document.getElementById('top-subs').innerHTML=top.map(s=>`<div class="sparkline-row"><div class="spark-name">${s.name}</div><div class="spark-bar-bg"><div class="spark-bar" style="width:${Math.round(mp(s)/mt*100)}%;background:${COLORS[s.cat]||'#a0a0b0'}"></div></div><div class="spark-val">${fM(mp(s))}</div></div>`).join('');
+  // Chart
+  const mv=['Sep','Oct','Nov','Dec','Jan','Feb'],vv=[312,380,395,420,416,448],mx=Math.max(...vv);
+  document.getElementById('analytics-chart').innerHTML=mv.map((m,i)=>`<div class="bar-group"><div class="bar" style="height:${Math.round(vv[i]/mx*90)}px;background:linear-gradient(180deg,${i===5?'var(--accent3)':'var(--accent)'},rgba(124,109,250,.1))" title="${m}: $${vv[i]}"></div><div class="bar-label">${m}</div></div>`).join('');
+}
+
+// RENEWALS PAGE
+function renderRenewalsPage(){
+  const df=document.getElementById('rf-days').value,sf=document.getElementById('rf-status').value;
+  let data=byE([...subs]).filter(s=>s.status!=='Paused');
+  if(sf)data=data.filter(s=>s.status===sf);
+  data=data.filter(s=>{const d=du(s.renewal);return df==='all'?d>=0:d>=0&&d<=parseInt(df);});
+  data.sort((a,b)=>du(a.renewal)-du(b.renewal));
+  const el=document.getElementById('renewals-full');
+  el.innerHTML=data.length?data.map(s=>{
+    const d=du(s.renewal),col=COLORS[s.cat]||'#a0a0b0',urg=d<=3?'var(--danger)':d<=7?'var(--warn)':'var(--text)';
+    return `<div class="rfi"><div class="app-logo" style="background:${col}22;color:${col};width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">${EMO(s.cat)}</div>
+    <div class="rfi-left"><div class="rfi-name">${s.name}</div><div class="rfi-meta">${s.entity} · ${s.cat} · ${s.cycle}${s.team?' · '+s.team:''} · <span class="badge ${s.status.toLowerCase()}" style="padding:1px 5px;">${s.status}</span></div></div>
+    <div class="rfi-price" style="color:${col}">${fD(s.price)}</div>
+    <div style="text-align:center;min-width:50px;"><div class="rfi-days" style="color:${urg}">${d===0?'TODAY':d+'d'}</div><div class="rfi-label">${s.renewal}</div></div></div>`;
+  }).join(''):`<div style="padding:28px;text-align:center;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px;">No renewals in selected window</div>`;
+}
+
+// REPORTS
+function renderReports(){
+  const act=byE(subs.filter(s=>s.status==='Active'||s.status==='Trial'));
+  // Entity
+  const ed={};ENTITIES.forEach(e=>{const es=act.filter(s=>s.entity===e);ed[e]={m:es.reduce((a,s)=>a+mp(s),0),a:es.reduce((a,s)=>a+mp(s)*12,0),n:es.length};});
+  document.getElementById('rep-entity').innerHTML=`<table class="report-table"><thead><tr><th>Entity</th><th>Services</th><th>Monthly</th><th>Annual</th></tr></thead><tbody>${ENTITIES.map(e=>`<tr><td><span class="entity-badge entity-${e}">${e}</span></td><td>${ed[e].n}</td><td>${fM(ed[e].m)}</td><td>${fM(ed[e].a)}</td></tr>`).join('')}<tr style="font-weight:700;border-top:2px solid var(--border);"><td>Total</td><td>${act.length}</td><td>${fM(act.reduce((a,s)=>a+mp(s),0))}</td><td>${fM(act.reduce((a,s)=>a+mp(s)*12,0))}</td></tr></tbody></table>`;
+  // Category
+  const catT={};act.forEach(s=>{catT[s.cat]=(catT[s.cat]||0)+mp(s);});const catA=Object.entries(catT).sort((a,b)=>b[1]-a[1]);const tot=catA.reduce((a,[,v])=>a+v,0)||1;
+  document.getElementById('rep-cat').innerHTML=`<table class="report-table"><thead><tr><th>Category</th><th>Monthly</th><th>Annual</th><th>%</th></tr></thead><tbody>${catA.map(([c,a])=>`<tr><td><span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:2px;background:${COLORS[c]||'#a0a0b0'};display:inline-block;"></span>${c}</span></td><td>${fM(a)}</td><td>${fM(a*12)}</td><td>${Math.round(a/tot*100)}%</td></tr>`).join('')}</tbody></table>`;
+  // Renewals
+  const up=byE([...subs]).filter(s=>s.status!=='Planned'&&s.status!=='Paused'&&du(s.renewal)>=0&&du(s.renewal)<=30).sort((a,b)=>du(a.renewal)-du(b.renewal));
+  document.getElementById('rep-renewals').innerHTML=up.length?`<table class="report-table"><thead><tr><th>Service</th><th>Entity</th><th>Price</th><th>Date</th><th>Days</th></tr></thead><tbody>${up.map(s=>`<tr><td>${s.name}</td><td><span class="entity-badge entity-${s.entity}">${s.entity}</span></td><td>${fD(s.price)}</td><td>${s.renewal}</td><td style="color:${du(s.renewal)<=3?'var(--danger)':'var(--warn)'}">${du(s.renewal)}d</td></tr>`).join('')}</tbody></table>`:`<div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;padding:6px 0;">No renewals in next 30 days</div>`;
+  // Price increases
+  const inc=byE(subs).filter(s=>s.prevPrice&&s.price>s.prevPrice);
+  document.getElementById('rep-prices').innerHTML=inc.length?`<table class="report-table"><thead><tr><th>Service</th><th>Old</th><th>New</th><th>+/mo</th><th>+/yr</th></tr></thead><tbody>${inc.map(s=>`<tr><td>${s.name}</td><td style="color:var(--muted)">${fD(s.prevPrice)}</td><td>${fD(s.price)}</td><td style="color:var(--danger)">+${fD(s.price-s.prevPrice)}</td><td style="color:var(--danger)">+${fM((s.price-s.prevPrice)*12)}</td></tr>`).join('')}<tr style="font-weight:700;border-top:2px solid var(--border);"><td colspan="3">Total extra</td><td style="color:var(--danger)">+${fD(inc.reduce((a,s)=>a+(s.price-s.prevPrice),0))}/mo</td><td style="color:var(--danger)">+${fM(inc.reduce((a,s)=>a+(s.price-s.prevPrice)*12,0))}/yr</td></tr></tbody></table>`:`<div style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;padding:6px 0;">No price increases detected</div>`;
+  // Discontinued savings
+  const disc=gef==='All'?discSubs:discSubs.filter(s=>s.entity===gef);const sv=disc.reduce((a,s)=>a+mp(s),0);
+  document.getElementById('rep-disc').innerHTML=`<div style="display:flex;gap:20px;margin-bottom:14px;flex-wrap:wrap;"><div><div class="disc-stat-label">Entries</div><div class="disc-stat-val">${disc.length}</div></div><div><div class="disc-stat-label">Monthly Saved</div><div class="disc-stat-val" style="color:var(--accent3)">${fM(sv)}</div></div><div><div class="disc-stat-label">Annual Saved</div><div class="disc-stat-val" style="color:var(--accent3)">${fM(sv*12)}</div></div></div>${disc.length?`<table class="report-table"><thead><tr><th>Service</th><th>Entity</th><th>Type</th><th>Last Price</th><th>Saving/mo</th><th>Ended</th><th>Reason</th></tr></thead><tbody>${disc.map(s=>`<tr><td>${s.name}</td><td><span class="entity-badge entity-${s.entity}">${s.entity}</span></td><td><span class="badge ${s.type}">${s.type}</span></td><td style="color:var(--muted)">${fD(s.price)}</td><td style="color:var(--accent3)">↓ ${fM(mp(s))}</td><td>${s.endDate}</td><td style="color:var(--muted);font-style:italic;">${s.reason||'—'}</td></tr>`).join('')}</tbody></table>`:'<div style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:11px;">No discontinued entries yet</div>'}`;
+}
+
+// DISCONTINUED PAGE
+function renderDiscPage(){
+  const disc=gef==='All'?discSubs:discSubs.filter(s=>s.entity===gef);
+  const sv=disc.reduce((a,s)=>a+mp(s),0),thisMo=disc.filter(s=>{const d=new Date(s.endDate),n=new Date();return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth();});
+  document.getElementById('disc-stat-bar').innerHTML=`<div class="disc-stat"><div class="disc-stat-label">Total</div><div class="disc-stat-val">${disc.length}</div></div><div class="disc-stat"><div class="disc-stat-label">Monthly Saved</div><div class="disc-stat-val" style="color:var(--accent3)">${fM(sv)}</div></div><div class="disc-stat"><div class="disc-stat-label">This Month</div><div class="disc-stat-val" style="color:var(--warn)">${thisMo.length}</div></div><div class="disc-stat"><div class="disc-stat-label">Annual Saving</div><div class="disc-stat-val" style="color:var(--accent3)">${fM(sv*12)}</div></div>`;
+  const tf=document.getElementById('df-type').value,ef=document.getElementById('df-entity').value;
+  let data=[...disc];if(tf)data=data.filter(s=>s.type===tf);if(ef)data=data.filter(s=>s.entity===ef);
+  data.sort((a,b)=>new Date(b.endDate)-new Date(a.endDate));
+  const tl={'not-renewed':'Not Renewed','discontinued':'Discontinued','cancelled':'Cancelled'};
+  const tbody=document.getElementById('tbl-disc');
+  tbody.innerHTML=data.length?data.map(s=>{
+    const oi=discSubs.indexOf(s);const isTM=(()=>{const d=new Date(s.endDate),n=new Date();return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth();})();
+    return `<tr><td><div class="app-info"><div class="app-logo" style="background:${COLORS[s.cat]||'#a0a0b0'}18;color:${COLORS[s.cat]||'#a0a0b0'};filter:grayscale(40%)">${EMO(s.cat)}</div><div><div class="app-name" style="text-decoration:line-through;color:var(--muted)">${s.name}</div><div class="app-cat">${s.cat}</div></div></div></td><td><span class="entity-badge entity-${s.entity}">${s.entity}</span></td><td><div class="price" style="color:var(--muted)">${fD(s.price)}</div><div class="cycle-badge">${s.cycle}</div></td><td><span class="badge ${s.type}">${tl[s.type]||s.type}</span></td><td><div class="ended-date">${s.endDate}</div>${isTM?'<div style="font-size:10px;color:var(--warn);font-family:\'JetBrains Mono\',monospace;">this month</div>':''}</td><td><span class="savings-chip">↓ ${fM(mp(s))}/mo</span></td><td><div class="reason-tag">${s.reason||'—'}</div></td><td><div class="actions"><button class="restore-btn" onclick="restoreDisc(${oi})">↩</button><button class="action-btn" onclick="editDisc(${oi})">✎</button><button class="action-btn" onclick="delDisc(${oi})">✕</button></div></td></tr>`;
+  }).join(''):
+    '<tr class="empty-row"><td colspan="8">No discontinued entries found</td></tr>';
+}
+
+// ADD/EDIT SUB
+function openAdd(){editIdx=null;document.getElementById('modal-title').textContent='Add Subscription';['f-name','f-notes'].forEach(id=>document.getElementById(id).value='');['f-price','f-users'].forEach(id=>document.getElementById(id).value='');document.getElementById('f-date').value=new Date().toISOString().slice(0,10);['f-cycle','f-cat','f-status','f-entity','f-team','f-exptype'].forEach(id=>document.getElementById(id).selectedIndex=0);document.getElementById('add-modal').classList.add('open');}
+function closeAdd(){document.getElementById('add-modal').classList.remove('open');}
+function editSub(idx){
+  const s=subs[idx];editIdx=idx;
+  document.getElementById('modal-title').textContent='Edit Subscription';
+  document.getElementById('f-name').value=s.name;document.getElementById('f-price').value=s.price;
+  document.getElementById('f-cycle').value=s.cycle;document.getElementById('f-cat').value=s.cat;document.getElementById('f-status').value=s.status;
+  document.getElementById('f-entity').value=s.entity;document.getElementById('f-date').value=s.renewal;document.getElementById('f-notes').value=s.notes||'';
+  document.getElementById('f-team').value=s.team||'Engineering';document.getElementById('f-users').value=s.userCount||0;document.getElementById('f-exptype').value=s.expType||'Recurring';
+  document.getElementById('add-modal').classList.add('open');
+}
+// Auto-detect price increase by comparing against last saved price for this subscription
+function _detectPrevPrice(name, newPrice, editIdx) {
+  // If editing existing sub, compare against its current saved price
+  if (editIdx !== null) {
+    const existing = subs[editIdx];
+    if (existing && existing.price && newPrice !== existing.price) {
+      return existing.price; // previous price was different — record it
+    }
+    return existing ? existing.prevPrice : null; // keep existing prevPrice if price unchanged
+  }
+  // New entry — check if a sub with same name already exists (renewal/re-entry)
+  const match = subs.find(s => s.name.toLowerCase() === name.toLowerCase());
+  if (match && match.price && newPrice !== match.price) {
+    return match.price;
+  }
+  return null;
+}
+
+function saveSub(){
+  const name=document.getElementById('f-name').value.trim();if(!name)return;
+  const e={name,price:parseFloat(document.getElementById('f-price').value)||0,prevPrice:_detectPrevPrice(name, parseFloat(document.getElementById('f-price').value)||0, editIdx),cycle:document.getElementById('f-cycle').value,cat:document.getElementById('f-cat').value,status:document.getElementById('f-status').value,entity:document.getElementById('f-entity').value,renewal:document.getElementById('f-date').value||new Date().toISOString().slice(0,10),notes:document.getElementById('f-notes').value.trim(),team:document.getElementById('f-team').value,userCount:parseInt(document.getElementById('f-users').value)||0,expType:document.getElementById('f-exptype').value};
+  if(editIdx!==null)subs[editIdx]=e;else subs.unshift(e);
+  closeAdd();renderAll();saveToSheets();
+}
+function delSub(idx){if(confirm(`Remove "${subs[idx].name}"?`)){subs.splice(idx,1);renderAll();saveToSheets();}}
+
+// ADD/EDIT DISC
+function openAddDisc(){discEditIdx=null;document.getElementById('disc-modal-title').textContent='Add Discontinued Entry';['d-name','d-reason'].forEach(id=>document.getElementById(id).value='');document.getElementById('d-price').value='';document.getElementById('d-date').value=new Date().toISOString().slice(0,10);document.getElementById('disc-modal').classList.add('open');}
+function closeAddDisc(){document.getElementById('disc-modal').classList.remove('open');}
+function editDisc(idx){const s=discSubs[idx];discEditIdx=idx;document.getElementById('disc-modal-title').textContent='Edit Entry';document.getElementById('d-name').value=s.name;document.getElementById('d-price').value=s.price;document.getElementById('d-cycle').value=s.cycle;document.getElementById('d-cat').value=s.cat;document.getElementById('d-entity').value=s.entity;document.getElementById('d-type').value=s.type;document.getElementById('d-date').value=s.endDate;document.getElementById('d-reason').value=s.reason||'';document.getElementById('disc-modal').classList.add('open');}
+function saveDisc(){
+  const name=document.getElementById('d-name').value.trim();if(!name)return;
+  const e={name,price:parseFloat(document.getElementById('d-price').value)||0,cycle:document.getElementById('d-cycle').value,cat:document.getElementById('d-cat').value,entity:document.getElementById('d-entity').value,type:document.getElementById('d-type').value,endDate:document.getElementById('d-date').value||new Date().toISOString().slice(0,10),reason:document.getElementById('d-reason').value.trim()};
+  if(discEditIdx!==null)discSubs[discEditIdx]=e;else discSubs.unshift(e);
+  closeAddDisc();renderDiscPage();saveToSheets();
+}
+function delDisc(idx){if(confirm(`Remove "${discSubs[idx].name}"?`)){discSubs.splice(idx,1);renderDiscPage();saveToSheets();}}
+function restoreDisc(idx){const s=discSubs[idx];if(!confirm(`Restore "${s.name}" as Active?`))return;subs.unshift({name:s.name,cat:s.cat,price:s.price,prevPrice:null,cycle:s.cycle,status:'Active',entity:s.entity,renewal:new Date().toISOString().slice(0,10),notes:'Restored',team:'',userCount:0,expType:'Recurring'});discSubs.splice(idx,1);renderAll();saveToSheets();}
+
+// IMPORT
+function openImport(){document.getElementById('import-modal').classList.add('open');}
+function closeImport(){document.getElementById('import-modal').classList.remove('open');document.getElementById('import-preview').style.display='none';document.getElementById('btn-import').style.display='none';}
+const iz=document.getElementById('import-zone');
+iz.addEventListener('dragover',e=>{e.preventDefault();iz.classList.add('dragover');});
+iz.addEventListener('dragleave',()=>iz.classList.remove('dragover'));
+iz.addEventListener('drop',e=>{e.preventDefault();iz.classList.remove('dragover');if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0]);});
+function handleFile(ev){if(ev.target.files[0])processFile(ev.target.files[0]);}
+function processFile(file){
+  const ext=file.name.split('.').pop().toLowerCase(),reader=new FileReader();
+  reader.onload=e=>{
+    let rows=[];
+    if(ext==='csv'){const lines=e.target.result.split('\n').map(l=>l.trim()).filter(Boolean);const hh=lines[0].split(',').map(h=>h.trim().toLowerCase().replace(/[^a-z]/g,''));for(let i=1;i<lines.length;i++){const v=lines[i].split(',');const o={};hh.forEach((h,j)=>o[h]=(v[j]||'').trim().replace(/^"|"$/g,''));rows.push(o);}}
+    else{const wb=XLSX.read(e.target.result,{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).map(r=>{const o={};Object.keys(r).forEach(k=>o[k.toLowerCase().replace(/\s/g,'')]=r[k]);return o;});}
+    previewImport(rows);
+  };
+  if(ext==='csv')reader.readAsText(file);else reader.readAsArrayBuffer(file);
+}
+function norm(r){
+  const g=(k,...a)=>{for(const x of[k,...a])if(r[x]!==undefined&&r[x]!=='')return String(r[x]).trim();return '';};
+  const name=g('name','servicename','service');const price=parseFloat(g('price','cost','amount'))||0;const prevPrice=parseFloat(g('prevprice','previousprice'))||null;
+  const cycle=CYCLES.find(c=>c.toLowerCase()===g('cycle','billing').toLowerCase())||'Monthly';
+  const cat=CATS.find(c=>c.toLowerCase()===g('category','cat').toLowerCase())||'Other';
+  const status=STATUSES.find(s=>s.toLowerCase()===g('status','state').toLowerCase())||'Active';
+  const entity=ENTITIES.find(e=>e.toLowerCase()===g('entity','company').toLowerCase())||'AIPL';
+  const renewal=g('renewal','renewaldate','date','nextbilling')||new Date().toISOString().slice(0,10);
+  const team=g('team','teamname','department');const userCount=parseInt(g('usercount','users','seats'))||0;
+  const expType=['Recurring','One-time'].find(t=>t.toLowerCase()===g('expensetype','type').toLowerCase())||'Recurring';
+  return{name,price,prevPrice,cycle,cat,status,entity,renewal,notes:g('notes','note'),team,userCount,expType,valid:!!name};
+}
+function previewImport(rows){
+  pendingImport=rows.map(norm);const v=pendingImport.filter(r=>r.valid);
+  document.getElementById('import-count').textContent=`${v.length} of ${pendingImport.length} rows ready`;
+  document.getElementById('preview-body').innerHTML=pendingImport.map(r=>`<tr class="${r.valid?'valid':'invalid'}"><td>${r.name||'—'}</td><td>${r.price}</td><td>${r.entity}</td><td>${r.status}</td><td>${r.renewal}</td><td>${r.valid?'✓':'✗'}</td></tr>`).join('');
+  document.getElementById('import-preview').style.display='block';
+  document.getElementById('btn-import').style.display=v.length?'block':'none';
+}
+function confirmImport(){const v=pendingImport.filter(r=>r.valid);subs.unshift(...v);closeImport();renderAll();saveToSheets();alert(`✓ Imported ${v.length} subscriptions!`);}
+function dlTemplate(){
+  const hh=['name','price','prevPrice','cycle','category','status','entity','renewal','notes','team','usercount','expensetype'];
+  const ex=[['Slack','37.50','','Monthly','Productivity','Active','AIPL','2026-03-01','Team plan','Engineering','25','Recurring'],['Figma','45','38','Monthly','Design','Active','ATLLP','2026-02-25','','Design','10','Recurring'],['Adobe CC','600','','Annual','Design','Active','Bueno','2026-12-01','Annual','Design','5','Recurring']];
+  const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet([hh,...ex]);ws['!cols']=hh.map(()=>({wch:15}));XLSX.utils.book_append_sheet(wb,ws,'Subscriptions');XLSX.writeFile(wb,'subtrack-template.xlsx');
+}
+
+// CLOSE MODALS
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('open');}));
+
+// INIT
+if(SCRIPT_URL){loadFromSheets();}else{setSS('idle','Not connected — click ⚙ Connect');renderAll();}
+</script>
+</body>
+</html>
